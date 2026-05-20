@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FX Alert</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+:root{
+  --bg:#04070f;--surface:#080e1c;--panel:#0b1220;--border:#1a2540;
+  --accent:#00d4ff;--accent2:#00ff88;--warn:#ff6b35;--danger:#ff2d55;
+  --neutral:#8899bb;--text:#c8d8f0;--dim:#445566;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:"Rajdhani",sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px;}
+body::before{content:"";position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 60% 40% at 10% 20%,rgba(0,100,255,0.05) 0%,transparent 70%),
+    radial-gradient(ellipse 40% 60% at 90% 80%,rgba(0,212,255,0.04) 0%,transparent 70%),
+    repeating-linear-gradient(0deg,transparent,transparent 40px,rgba(0,212,255,0.01) 40px,rgba(0,212,255,0.01) 41px),
+    repeating-linear-gradient(90deg,transparent,transparent 40px,rgba(0,212,255,0.01) 40px,rgba(0,212,255,0.01) 41px);
+  pointer-events:none;z-index:0;}
+.wrap{position:relative;z-index:1;width:100%;max-width:480px;display:flex;flex-direction:column;gap:12px;}
+
+.header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border:1px solid var(--border);background:var(--surface);position:relative;overflow:hidden;}
+.header::after{content:"";position:absolute;bottom:0;left:0;width:100%;height:2px;background:linear-gradient(90deg,transparent,var(--accent),var(--accent2),transparent);}
+.logo{font-family:"Share Tech Mono",monospace;font-size:14px;letter-spacing:3px;color:var(--accent);}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);display:inline-block;transition:all 0.3s;}
+.status-dot.live{background:var(--accent2);box-shadow:0 0 8px var(--accent2);animation:pulse 1.5s infinite;}
+.status-dot.error{background:var(--danger);box-shadow:0 0 6px var(--danger);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+.panel{background:var(--surface);border:1px solid var(--border);padding:14px;}
+.ptitle{font-family:"Share Tech Mono",monospace;font-size:9px;letter-spacing:3px;color:var(--neutral);margin-bottom:12px;text-transform:uppercase;}
+.field{margin-bottom:10px;}
+.field label{display:block;font-size:10px;letter-spacing:2px;color:var(--neutral);margin-bottom:5px;text-transform:uppercase;}
+.field select{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:"Share Tech Mono",monospace;font-size:13px;padding:8px 10px;outline:none;transition:border-color 0.2s;}
+.field select:focus{border-color:var(--accent);}
+.field select option{background:var(--surface);}
+
+.vol-row{display:flex;align-items:center;gap:10px;}
+.vol-row input[type=range]{flex:1;accent-color:var(--accent);}
+.vol-val{font-family:"Share Tech Mono",monospace;font-size:16px;color:var(--accent);min-width:36px;text-align:right;}
+
+.cond-block{background:var(--bg);border:1px solid var(--border);padding:10px 12px;margin-bottom:8px;}
+.cond-block:last-of-type{margin-bottom:0;}
+.cond-title{font-family:"Share Tech Mono",monospace;font-size:9px;letter-spacing:2px;margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+.badge-num{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;}
+
+.cond-inputs{display:flex;gap:10px;margin-bottom:10px;}
+.cond-input-group{flex:1;display:flex;flex-direction:column;gap:4px;}
+.cond-input-label{font-family:"Share Tech Mono",monospace;font-size:8px;letter-spacing:1px;color:var(--dim);}
+.cond-slider-wrap{display:flex;align-items:center;gap:6px;}
+.cond-slider-wrap input[type=range]{flex:1;}
+.cond-num{font-family:"Share Tech Mono",monospace;font-size:15px;min-width:28px;text-align:right;}
+
+.sound-btns{display:flex;gap:4px;flex-wrap:wrap;}
+.sound-btn{font-family:"Share Tech Mono",monospace;font-size:10px;letter-spacing:1px;padding:4px 10px;border:1px solid var(--border);background:transparent;color:var(--neutral);cursor:pointer;transition:all 0.2s;}
+.sound-btn:hover{border-color:var(--accent);color:var(--accent);}
+.sound-btn.active{border-color:var(--accent2);color:var(--accent2);background:rgba(0,255,136,0.08);}
+.mode-btn{font-family:"Share Tech Mono",monospace;font-size:10px;letter-spacing:1px;padding:4px 12px;border:1px solid var(--border);background:transparent;color:var(--neutral);cursor:pointer;transition:all 0.2s;}
+.mode-btn:hover{border-color:var(--accent);color:var(--accent);}
+.mode-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(0,212,255,0.08);}
+.mode-row{display:flex;gap:4px;margin-bottom:8px;}
+
+.btn-row{display:flex;gap:8px;margin-top:4px;}
+.btn{flex:1;padding:10px;font-family:"Rajdhani",sans-serif;font-size:13px;font-weight:700;letter-spacing:2px;border:none;cursor:pointer;transition:all 0.2s;text-transform:uppercase;}
+.btn-go{background:var(--accent);color:var(--bg);}
+.btn-go:hover{box-shadow:0 0 16px rgba(0,212,255,0.4);}
+.btn-stop{background:var(--danger);color:#fff;}
+.btn-stop:hover{box-shadow:0 0 16px rgba(255,45,85,0.4);}
+
+.price-panel{background:var(--surface);border:1px solid var(--border);padding:16px;display:none;}
+.price-panel.show{display:block;}
+.pair-label{font-family:"Share Tech Mono",monospace;font-size:10px;letter-spacing:3px;color:var(--neutral);margin-bottom:4px;}
+.cur-price{font-family:"Share Tech Mono",monospace;font-size:44px;color:var(--accent);text-shadow:0 0 20px rgba(0,212,255,0.3);line-height:1;transition:color 0.2s;}
+.cur-price.up{color:var(--accent2);text-shadow:0 0 20px rgba(0,255,136,0.4);}
+.cur-price.dn{color:var(--danger);text-shadow:0 0 20px rgba(255,45,85,0.4);}
+.price-meta{display:flex;gap:16px;margin-top:6px;font-family:"Share Tech Mono",monospace;font-size:11px;color:var(--dim);}
+.price-meta span{color:var(--neutral);}
+
+.move-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
+.move-cell{background:var(--bg);border:1px solid var(--border);padding:8px 10px;text-align:center;}
+.move-cell-label{font-family:"Share Tech Mono",monospace;font-size:8px;letter-spacing:1px;color:var(--dim);margin-bottom:3px;}
+.move-cell-val{font-family:"Share Tech Mono",monospace;font-size:18px;color:var(--neutral);transition:color 0.2s;}
+.move-cell-val.alert1{color:var(--warn);}
+.move-cell-val.alert2{color:var(--danger);}
+
+.log-panel{background:var(--surface);border:1px solid var(--border);padding:14px;}
+.log-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.log-inner{max-height:200px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent;display:flex;flex-direction:column;gap:5px;}
+.log-empty{font-family:"Share Tech Mono",monospace;font-size:10px;color:var(--dim);text-align:center;padding:16px;}
+.log-item{display:grid;grid-template-columns:64px 60px 70px 1fr;gap:6px;align-items:center;padding:6px 10px;background:var(--bg);border-left:3px solid var(--warn);font-family:"Share Tech Mono",monospace;font-size:11px;animation:slideIn 0.2s ease;}
+.log-item.c2{border-left-color:var(--danger);}
+@keyframes slideIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+.log-time{color:var(--dim);}
+.log-cond{font-size:9px;letter-spacing:1px;}
+.log-cond.c1{color:var(--warn);}
+.log-cond.c2{color:var(--danger);}
+.log-pips{font-weight:700;color:var(--warn);}
+.log-item.c2 .log-pips{color:var(--danger);}
+.log-price{color:var(--neutral);text-align:right;}
+
+.toast{position:fixed;top:20px;right:20px;background:var(--panel);border:1px solid var(--warn);border-left:4px solid var(--warn);padding:12px 18px;z-index:9999;opacity:0;transform:translateY(-10px);transition:all 0.3s;pointer-events:none;max-width:260px;}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast-main{font-family:"Rajdhani",sans-serif;font-size:16px;font-weight:700;letter-spacing:2px;color:var(--warn);}
+.toast-sub{font-family:"Share Tech Mono",monospace;font-size:10px;color:var(--neutral);margin-top:3px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div class="logo">FX ALERT</div>
+    <div style="display:flex;align-items:center;gap:8px;font-family:Share Tech Mono,monospace;font-size:11px;color:var(--neutral);">
+      <span class="status-dot" id="dot"></span>
+      <span id="statusTxt">STANDBY</span>
+      <span id="timeEl" style="color:var(--dim);margin-left:6px;">--:--:--</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="ptitle">// 設定</div>
+
+    <div class="field">
+      <label>通貨ペア</label>
+      <select id="pairSel">
+        <option value="USD_JPY">USD/JPY</option>
+        <option value="EUR_JPY">EUR/JPY</option>
+        <option value="GBP_JPY">GBP/JPY</option>
+        <option value="AUD_JPY">AUD/JPY</option>
+        <option value="NZD_JPY">NZD/JPY</option>
+        <option value="CAD_JPY">CAD/JPY</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>音量</label>
+      <div class="vol-row">
+        <input type="range" id="volSlider" min="0" max="100" value="50" oninput="document.getElementById('volVal').textContent=this.value">
+        <div class="vol-val" id="volVal">50</div>
+        <span style="font-family:Share Tech Mono,monospace;font-size:11px;color:var(--dim)">%</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>アラート条件 <span style="color:var(--dim);font-size:9px;letter-spacing:1px;">1pip = 1銭（0.01円）</span></label>
+
+      <!-- 条件1 -->
+      <div class="cond-block">
+        <div class="cond-title" style="color:var(--warn);">
+          <span class="badge-num" style="background:rgba(255,107,53,0.15);border:1px solid var(--warn);color:var(--warn);">1</span>
+          条件1
+        </div>
+        <div class="mode-row">
+          <button class="mode-btn active" data-mode="diff" onclick="selectMode(this,1)">N秒前との差</button>
+          <button class="mode-btn" data-mode="range" onclick="selectMode(this,1)">N秒間のレンジ</button>
+        </div>
+        <div class="cond-inputs">
+          <div class="cond-input-group">
+            <div class="cond-input-label">比較する秒数</div>
+            <div class="cond-slider-wrap">
+              <input type="range" id="sec1" min="1" max="10" value="6" style="accent-color:var(--warn);" oninput="document.getElementById('sec1Val').textContent=this.value">
+              <div class="cond-num" id="sec1Val" style="color:var(--warn);">6</div>
+              <span style="font-family:Share Tech Mono,monospace;font-size:10px;color:var(--dim)">秒</span>
+            </div>
+          </div>
+          <div class="cond-input-group">
+            <div class="cond-input-label">pips閾値</div>
+            <div class="cond-slider-wrap">
+              <input type="range" id="pip1" min="1" max="20" value="5" style="accent-color:var(--warn);" oninput="document.getElementById('pip1Val').textContent=this.value">
+              <div class="cond-num" id="pip1Val" style="color:var(--warn);">5</div>
+              <span style="font-family:Share Tech Mono,monospace;font-size:10px;color:var(--dim)">pips</span>
+            </div>
+          </div>
+        </div>
+        <div class="sound-btns" id="sounds1">
+          <button class="sound-btn active" data-sound="ping" onclick="selectSound(this,1)">ピン</button>
+          <button class="sound-btn" data-sound="beep" onclick="selectSound(this,1)">ビープ</button>
+          <button class="sound-btn" data-sound="chime" onclick="selectSound(this,1)">チャイム</button>
+          <button class="sound-btn" data-sound="pulse" onclick="selectSound(this,1)">パルス</button>
+          <button class="sound-btn" data-sound="low" onclick="selectSound(this,1)">低音</button>
+        </div>
+      </div>
+
+      <!-- 条件2 -->
+      <div class="cond-block">
+        <div class="cond-title" style="color:var(--danger);">
+          <span class="badge-num" style="background:rgba(255,45,85,0.15);border:1px solid var(--danger);color:var(--danger);">2</span>
+          条件2
+        </div>
+        <div class="mode-row">
+          <button class="mode-btn active" data-mode="diff" onclick="selectMode(this,2)">N秒前との差</button>
+          <button class="mode-btn" data-mode="range" onclick="selectMode(this,2)">N秒間のレンジ</button>
+        </div>
+        <div class="cond-inputs">
+          <div class="cond-input-group">
+            <div class="cond-input-label">比較する秒数</div>
+            <div class="cond-slider-wrap">
+              <input type="range" id="sec2" min="1" max="10" value="10" style="accent-color:var(--danger);" oninput="document.getElementById('sec2Val').textContent=this.value">
+              <div class="cond-num" id="sec2Val" style="color:var(--danger);">10</div>
+              <span style="font-family:Share Tech Mono,monospace;font-size:10px;color:var(--dim)">秒</span>
+            </div>
+          </div>
+          <div class="cond-input-group">
+            <div class="cond-input-label">pips閾値</div>
+            <div class="cond-slider-wrap">
+              <input type="range" id="pip2" min="1" max="20" value="10" style="accent-color:var(--danger);" oninput="document.getElementById('pip2Val').textContent=this.value">
+              <div class="cond-num" id="pip2Val" style="color:var(--danger);">10</div>
+              <span style="font-family:Share Tech Mono,monospace;font-size:10px;color:var(--dim)">pips</span>
+            </div>
+          </div>
+        </div>
+        <div class="sound-btns" id="sounds2">
+          <button class="sound-btn" data-sound="ping" onclick="selectSound(this,2)">ピン</button>
+          <button class="sound-btn" data-sound="beep" onclick="selectSound(this,2)">ビープ</button>
+          <button class="sound-btn active" data-sound="chime" onclick="selectSound(this,2)">チャイム</button>
+          <button class="sound-btn" data-sound="pulse" onclick="selectSound(this,2)">パルス</button>
+          <button class="sound-btn" data-sound="low" onclick="selectSound(this,2)">低音</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-go" id="startBtn" onclick="start()">▶ 開始</button>
+      <button class="btn btn-stop" id="stopBtn" onclick="stop()" style="display:none">■ 停止</button>
+    </div>
+  </div>
+
+  <!-- 現在値 -->
+  <div class="price-panel" id="pricePanel">
+    <div class="pair-label" id="pairLabel">---/---</div>
+    <div class="cur-price" id="curPrice">--.---</div>
+    <div class="price-meta">
+      <div>BID <span id="bidEl">-</span></div>
+      <div>ASK <span id="askEl">-</span></div>
+      <div>SPREAD <span id="sprdEl" style="color:var(--warn)">-</span></div>
+    </div>
+    <div class="move-grid">
+      <div class="move-cell">
+        <div class="move-cell-label" id="moveLabel1">-- 秒間の変動</div>
+        <div class="move-cell-val" id="moveVal1">-.-- pips</div>
+      </div>
+      <div class="move-cell">
+        <div class="move-cell-label" id="moveLabel2">-- 秒間の変動</div>
+        <div class="move-cell-val" id="moveVal2">-.-- pips</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ログ -->
+  <div class="log-panel">
+    <div class="log-head">
+      <div class="ptitle" style="margin-bottom:0;">// ALERT LOG</div>
+      <button onclick="clearLog()" style="font-family:Share Tech Mono,monospace;font-size:9px;padding:2px 8px;border:1px solid var(--border);background:transparent;color:var(--dim);cursor:pointer;">CLR</button>
+    </div>
+    <div class="log-inner" id="logInner">
+      <div class="log-empty">アラートはまだありません</div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast">
+  <div class="toast-main" id="toastMain"></div>
+  <div class="toast-sub" id="toastSub"></div>
+</div>
+
+<script>
+const GMO_PUBLIC = 'https://forex-api.coin.z.com/public';
+const PROXIES = [
+  'https://api.allorigins.win/raw?url=',
+  'https://thingproxy.freeboard.io/fetch/',
+  'https://cors.sh/?',
+];
+let proxyIdx = 0;
+
+async function gmoFetch(path) {
+  const url = GMO_PUBLIC + path;
+  // まず直接
+  try {
+    const res = await fetch(url);
+    if (res.ok) return res;
+  } catch(e) {}
+  // プロキシを順番に試す
+  for (let i = 0; i < PROXIES.length; i++) {
+    const idx = (proxyIdx + i) % PROXIES.length;
+    try {
+      const res = await fetch(PROXIES[idx] + encodeURIComponent(url));
+      if (res.ok) { proxyIdx = idx; return res; }
+    } catch(e) {}
+  }
+  throw new Error('全プロキシ失敗');
+}
+const PIP = 0.01; // 1pip = 1銭固定
+
+let running = false;
+let fetchIv = null;
+let audioCtx = null;
+let alerts = [];
+let priceHistory = []; // {time, mid} の配列（最大120秒分）
+const MAX_HISTORY = 120;
+const lastAlertTime = { 1: 0, 2: 0 };
+const selectedSound = { 1: 'ping', 2: 'chime' };
+const selectedMode = { 1: 'diff', 2: 'diff' };
+
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function getVol() { return parseInt(document.getElementById('volSlider').value) / 100; }
+
+function playSound(sound) {
+  initAudio();
+  const ctx = audioCtx;
+  const now = ctx.currentTime;
+  const vol = getVol();
+  if (vol === 0) return;
+
+  if (sound === 'beep') {
+    [0, 0.18, 0.36].forEach((d, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.setValueAtTime(660 + i * 220, now + d);
+      g.gain.setValueAtTime(vol * 0.5, now + d);
+      g.gain.exponentialRampToValueAtTime(0.001, now + d + 0.15);
+      o.start(now + d); o.stop(now + d + 0.18);
+    });
+  } else if (sound === 'chime') {
+    [0, 0.25, 0.5].forEach((d, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.connect(g); g.connect(ctx.destination);
+      o.frequency.setValueAtTime([523, 659, 784][i], now + d);
+      g.gain.setValueAtTime(vol * 0.4, now + d);
+      g.gain.exponentialRampToValueAtTime(0.001, now + d + 0.6);
+      o.start(now + d); o.stop(now + d + 0.65);
+    });
+  } else if (sound === 'pulse') {
+    for (let i = 0; i < 5; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'square'; o.connect(g); g.connect(ctx.destination);
+      o.frequency.setValueAtTime(440, now + i * 0.1);
+      g.gain.setValueAtTime(vol * 0.15, now + i * 0.1);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.08);
+      o.start(now + i * 0.1); o.stop(now + i * 0.1 + 0.09);
+    }
+  } else if (sound === 'low') {
+    [0, 0.3].forEach(d => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.connect(g); g.connect(ctx.destination);
+      o.frequency.setValueAtTime(110, now + d);
+      o.frequency.exponentialRampToValueAtTime(80, now + d + 0.25);
+      g.gain.setValueAtTime(vol * 0.7, now + d);
+      g.gain.exponentialRampToValueAtTime(0.001, now + d + 0.3);
+      o.start(now + d); o.stop(now + d + 0.32);
+    });
+  } else if (sound === 'ping') {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.connect(g); g.connect(ctx.destination);
+    o.frequency.setValueAtTime(1200, now);
+    o.frequency.exponentialRampToValueAtTime(900, now + 0.4);
+    g.gain.setValueAtTime(vol * 0.5, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    o.start(now); o.stop(now + 0.52);
+  }
+}
+
+function selectSound(btn, cond) {
+  document.querySelectorAll(`#sounds${cond} .sound-btn`).forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedSound[cond] = btn.dataset.sound;
+  playSound(btn.dataset.sound);
+}
+
+function selectMode(btn, cond) {
+  btn.parentElement.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedMode[cond] = btn.dataset.mode;
+}
+
+// N秒前の価格と現在価格のpips差を計算
+function getPipsDiff(secAgo) {
+  if (priceHistory.length < 2) return null;
+  const nowMs = Date.now();
+  const oldest = priceHistory[0].time;
+  // まだsecAgo秒分の履歴が溜まっていなければnull
+  if (nowMs - oldest < secAgo * 1000 * 0.8) return null;
+  const target = nowMs - secAgo * 1000;
+  let closest = null, minDiff = Infinity;
+  for (const h of priceHistory) {
+    const d = Math.abs(h.time - target);
+    if (d < minDiff) { minDiff = d; closest = h; }
+  }
+  if (!closest) return null;
+  const current = priceHistory[priceHistory.length - 1].mid;
+  return Math.abs(current - closest.mid) / PIP;
+}
+
+// N秒間のmax-minレンジ(pips)
+function getRangeDiff(secAgo) {
+  const nowMs = Date.now();
+  const cutoff = nowMs - secAgo * 1000;
+  const window = priceHistory.filter(h => h.time >= cutoff);
+  if (window.length < 2) return null;
+  const max = Math.max(...window.map(h => h.mid));
+  const min = Math.min(...window.map(h => h.mid));
+  return (max - min) / PIP;
+}
+
+function getDiff(cond, secAgo) {
+  return selectedMode[cond] === 'range' ? getRangeDiff(secAgo) : getPipsDiff(secAgo);
+}
+
+async function fetchPrice() {
+  if (!running) return;
+  const symbol = document.getElementById('pairSel').value;
+  try {
+    const res = await gmoFetch('/v1/ticker');
+    if (!res.ok) { setErr('HTTP ' + res.status); return; }
+    const json = await res.json();
+    if (json.status !== 0) { setErr('API ERR'); return; }
+    const p = (json.data || []).find(x => x.symbol === symbol);
+    if (!p) { setErr('NO DATA'); return; }
+
+    const bid = parseFloat(p.bid), ask = parseFloat(p.ask), mid = (bid + ask) / 2;
+    const lastMid = priceHistory.length ? priceHistory[priceHistory.length - 1].mid : mid;
+
+    // 履歴追加
+    priceHistory.push({ time: Date.now(), mid });
+    if (priceHistory.length > MAX_HISTORY) priceHistory.shift();
+
+    // 価格表示
+    const priceEl = document.getElementById('curPrice');
+    priceEl.textContent = mid.toFixed(3);
+    priceEl.className = 'cur-price' + (mid > lastMid ? ' up' : mid < lastMid ? ' dn' : '');
+    document.getElementById('bidEl').textContent = bid.toFixed(3);
+    document.getElementById('askEl').textContent = ask.toFixed(3);
+    document.getElementById('sprdEl').textContent = ((ask - bid) / PIP).toFixed(1) + 'p';
+    document.getElementById('pairLabel').textContent = symbol.replace('_', '/');
+
+    // 条件チェック
+    const sec1 = parseInt(document.getElementById('sec1').value);
+    const pip1 = parseInt(document.getElementById('pip1').value);
+    const sec2 = parseInt(document.getElementById('sec2').value);
+    const pip2 = parseInt(document.getElementById('pip2').value);
+
+    const diff1 = getDiff(1, sec1);
+    const diff2 = getDiff(2, sec2);
+
+    // 変動表示更新
+    const mode1txt = selectedMode[1] === 'range' ? 'レンジ' : '変動';
+    const mode2txt = selectedMode[2] === 'range' ? 'レンジ' : '変動';
+    document.getElementById('moveLabel1').textContent = sec1 + '秒間の' + mode1txt;
+    document.getElementById('moveLabel2').textContent = sec2 + '秒間の' + mode2txt;
+
+    const mv1 = document.getElementById('moveVal1');
+    const mv2 = document.getElementById('moveVal2');
+
+    if (diff1 !== null) {
+      mv1.textContent = diff1.toFixed(1) + ' pips';
+      mv1.className = 'move-cell-val' + (diff1 >= pip1 ? ' alert1' : '');
+    }
+    if (diff2 !== null) {
+      mv2.textContent = diff2.toFixed(1) + ' pips';
+      mv2.className = 'move-cell-val' + (diff2 >= pip2 ? ' alert2' : '');
+    }
+
+    const now = Date.now();
+    // 条件1
+    if (diff1 !== null && diff1 >= pip1 && now - lastAlertTime[1] > 3000) {
+      lastAlertTime[1] = now;
+      playSound(selectedSound[1]);
+      fireAlert(1, diff1, mid, symbol);
+    }
+    // 条件2
+    if (diff2 !== null && diff2 >= pip2 && now - lastAlertTime[2] > 3000) {
+      lastAlertTime[2] = now;
+      playSound(selectedSound[2]);
+      fireAlert(2, diff2, mid, symbol);
+    }
+
+    setLive();
+  } catch(e) {
+    setErr(e.message.slice(0, 18));
+  }
+}
+
+function fireAlert(cond, pips, mid, symbol) {
+  const entry = {
+    time: new Date().toLocaleTimeString('ja-JP'),
+    cond,
+    pair: symbol.replace('_', '/'),
+    pips: pips.toFixed(1),
+    price: mid.toFixed(3)
+  };
+  alerts.unshift(entry);
+  if (alerts.length > 50) alerts.pop();
+  renderLog();
+  showToast(entry);
+}
+
+function showToast(entry) {
+  const t = document.getElementById('toast');
+  const col = entry.cond === 2 ? 'var(--danger)' : 'var(--warn)';
+  t.style.borderColor = col;
+  t.style.borderLeftColor = col;
+  document.getElementById('toastMain').style.color = col;
+  document.getElementById('toastMain').textContent = '⚡ ' + entry.pair + '  ' + entry.pips + ' pips';
+  document.getElementById('toastSub').textContent = '条件' + entry.cond + '  @ ' + entry.price + '  ' + entry.time;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+function renderLog() {
+  const el = document.getElementById('logInner');
+  if (!alerts.length) { el.innerHTML = '<div class="log-empty">アラートはまだありません</div>'; return; }
+  el.innerHTML = alerts.map(a =>
+    `<div class="log-item${a.cond === 2 ? ' c2' : ''}">
+      <div class="log-time">${a.time}</div>
+      <div class="log-cond c${a.cond}">COND${a.cond}</div>
+      <div class="log-pips">${a.pips}p</div>
+      <div class="log-price">${a.price}</div>
+    </div>`
+  ).join('');
+}
+
+function clearLog() { alerts = []; renderLog(); }
+
+function setLive() {
+  document.getElementById('dot').className = 'status-dot live';
+  document.getElementById('statusTxt').textContent = 'LIVE';
+  document.getElementById('timeEl').textContent = new Date().toLocaleTimeString('ja-JP');
+}
+function setErr(msg) {
+  document.getElementById('dot').className = 'status-dot error';
+  document.getElementById('statusTxt').textContent = msg || 'ERROR';
+}
+
+function start() {
+  initAudio();
+  running = true;
+  priceHistory = [];
+  const iv = 1000; // 1秒固定
+  document.getElementById('startBtn').style.display = 'none';
+  document.getElementById('stopBtn').style.display = '';
+  document.getElementById('pricePanel').classList.add('show');
+  document.getElementById('pairSel').disabled = true;
+  fetchPrice();
+  fetchIv = setInterval(fetchPrice, iv);
+}
+
+function stop() {
+  running = false;
+  clearInterval(fetchIv);
+  priceHistory = [];
+  document.getElementById('startBtn').style.display = '';
+  document.getElementById('stopBtn').style.display = 'none';
+  document.getElementById('dot').className = 'status-dot';
+  document.getElementById('statusTxt').textContent = 'STOPPED';
+  document.getElementById('pairSel').disabled = false;
+}
+
+setInterval(() => {
+  document.getElementById('timeEl').textContent = new Date().toLocaleTimeString('ja-JP');
+}, 1000);
+</script>
+</body>
+</html>
